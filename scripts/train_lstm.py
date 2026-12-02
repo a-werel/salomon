@@ -12,8 +12,9 @@ import torch
 from torch.nn.utils.rnn import pad_sequence
 
 from salomon.adapters.lstm.adapter import bind_mount
-from salomon.adapters.lstm.checkpoint import CLASSES, PAD, REPRESENTATION, UNK, load_checkpoint
+from salomon.adapters.lstm.checkpoint import CLASSES, load_checkpoint
 from salomon.adapters.lstm.model import AstLSTM
+from salomon.adapters.lstm.representation import PAD, REPRESENTATION, UNK, encode_tokens, validate_record
 
 
 @dataclass
@@ -65,15 +66,7 @@ def labeled_examples(records: list[dict], labels: list[dict]) -> list[Example]:
     if not isinstance(records, list) or not records:
         raise ValueError("No function AST sequences were exported.")
     for record in records:
-        if not isinstance(record, dict):
-            raise TypeError("An AST record must be an object.")
-        if record.get("representation") != REPRESENTATION:
-            raise ValueError("AST representation is missing or outdated; export sequences again with the current image.")
-        if not isinstance(record.get("source"), str) or not isinstance(record.get("function"), str):
-            raise TypeError("AST records must contain source and function names.")
-        tokens = record.get("tokens")
-        if not isinstance(tokens, list) or not tokens or any(not isinstance(token, str) for token in tokens):
-            raise ValueError("AST records must contain nonempty lists of string tokens.")
+        validate_record(record)
 
     examples = []
     used_records = set()
@@ -131,9 +124,7 @@ def build_vocabulary(examples: list[Example]) -> dict[str, int]:
 def make_batch(
     examples: list[Example], vocab: dict[str, int], max_length: int
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-    sequences = [
-        torch.tensor([vocab.get(token, vocab[UNK]) for token in item.tokens[:max_length]]) for item in examples
-    ]
+    sequences = [torch.tensor(encode_tokens(item.tokens, vocab, max_length)) for item in examples]
     tokens = pad_sequence(sequences, batch_first=True, padding_value=vocab[PAD])
     lengths = torch.tensor([len(sequence) for sequence in sequences])
     labels = torch.tensor([example.label for example in examples])

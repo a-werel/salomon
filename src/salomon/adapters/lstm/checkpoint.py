@@ -5,10 +5,8 @@ from pathlib import Path
 import torch
 
 from .model import AstLSTM
+from .representation import PAD, REPRESENTATION, UNK
 
-PAD = "<PAD>"
-UNK = "<UNK>"
-REPRESENTATION = "joern-ast-preorder-vars-v2"
 CLASSES = ["safe", "vulnerable"]
 DEMO_TOKENS = [  # TODO: replace with real tokens from training set
     "END",

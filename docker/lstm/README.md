@@ -53,6 +53,39 @@ function. Original variable names are not exported as model features.
 Rebuild the image and re-export ASTs after this change. Version-1 checkpoints are
 rejected because they were trained on a different representation.
 
+## AST-to-model interface
+
+```mermaid
+flowchart LR
+    CPP["C/C++ source"] --> AST["Joern AST preorder tokens per function"]
+    AST --> IDS["Token IDs from training vocabulary"]
+    IDS --> LSTM["Embedding → LSTM → mean pooling"]
+    LSTM --> OUT["Two logits per function"]
+    OUT --> TRAIN["Cross-entropy with labels during training"]
+    OUT --> PRED["Safe and vulnerable scores during inference"]
+```
+
+Each AST record contains `source`, `function`, `representation`, and `tokens`.
+Training and inference use the same truncation and `<UNK>` mapping.
+The model takes padded token IDs shaped `[batch, sequence_length]` and one
+length per function. It uses those lengths to exclude padding from pooling.
+The checkpoint carries the vocabulary and sequence limit used at inference.
+
+Use the Python interface with cached AST sequences:
+
+```python
+import json
+from pathlib import Path
+
+from salomon.adapters.lstm.inference import predict_records
+
+records = json.loads(Path("sequences.json").read_text(encoding="utf-8"))
+result = predict_records(records, Path("models/lstm/trained.pt"))
+```
+
+When Joern is on `PATH`, `salomon.adapters.lstm.representation.export_sequences`
+can produce those records directly from a C/C++ file or directory.
+
 ## Replace the weights later
 
 Supply a compatible checkpoint without changing the adapter:
